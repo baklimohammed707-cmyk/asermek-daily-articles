@@ -1,10 +1,33 @@
 const DB_URL = (process.env.FIREBASE_DB_URL || "").replace(/\/+$/, "");
-const AUTH_TOKEN = process.env.FIREBASE_AUTH_TOKEN || "";
+const API_KEY = process.env.FIREBASE_API_KEY || "";
+const EMAIL = process.env.FIREBASE_ADMIN_EMAIL || "";
+const PASSWORD = process.env.FIREBASE_ADMIN_PASSWORD || "";
 
-if (!DB_URL) {
-  console.error("Missing FIREBASE_DB_URL");
+if (!DB_URL || !API_KEY || !EMAIL || !PASSWORD) {
+  console.error("Missing required Firebase secrets.");
   process.exit(1);
 }
+
+const authRes = await fetch(
+  `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(API_KEY)}`,
+  {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      email: EMAIL,
+      password: PASSWORD,
+      returnSecureToken: true
+    })
+  }
+);
+
+if (!authRes.ok) {
+  const errText = await authRes.text();
+  console.error(`Firebase auth failed (${authRes.status}): ${errText}`);
+  process.exit(1);
+}
+
+const { idToken } = await authRes.json();
 
 const now = new Date();
 const dateKey = now.toISOString().slice(0, 10);
@@ -54,10 +77,7 @@ const article = {
   updatedAt: now.toISOString()
 };
 
-const targetUrl = AUTH_TOKEN
-  ? `${DB_URL}/articles/${dateKey}.json?auth=${encodeURIComponent(AUTH_TOKEN)}`
-  : `${DB_URL}/articles/${dateKey}.json`;
-
+const targetUrl = `${DB_URL}/articles/${dateKey}.json?auth=${encodeURIComponent(idToken)}`;
 const res = await fetch(targetUrl, {
   method: "PUT",
   headers: { "Content-Type": "application/json" },
