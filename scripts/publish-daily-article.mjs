@@ -6,6 +6,9 @@ if (!DB_URL) {
   process.exit(1);
 }
 
+const now = new Date();
+const dateKey = now.toISOString().slice(0, 10);
+
 const TOPICS = [
   {
     topic: "الأمومة",
@@ -34,35 +37,37 @@ const TOPICS = [
   {
     topic: "ثقافة",
     title: "التكافل النسائي في الحي: من «الوحام» إلى «التويزة»",
-    body: "في ثقافتنا المحلية لم يكن الطعام مجرد لقمة، بل رسالة مودة وتفقد. المنصات المجتمعية تحيي هذا المعنى بروح عصرية تحفظ الخصوصية والكرامة.",
+    body: "روح التعاون في الأحياء تحوّل اللحظات الصعبة إلى مساحة دفء ومشاركة، سواء بوجبة تصل في وقتها أو بكلمة تطمئن القلب.",
     imageUrl: "https://images.unsplash.com/photo-1529156069898-49953e39b3ac?auto=format&fit=crop&w=1000&q=75"
   }
 ];
 
-const now = new Date();
-const dayKey = now.toISOString().slice(0, 10);
-const dayIndex = Math.floor(Date.now() / 86400000) % TOPICS.length;
-const chosen = TOPICS[dayIndex];
+const dayIndex = Math.floor(now.getTime() / 86400000) % TOPICS.length;
+const selected = TOPICS[dayIndex];
 
-const payload = {
-  ...chosen,
+const article = {
+  topic: selected.topic,
+  title: selected.title,
+  body: selected.body,
+  imageUrl: selected.imageUrl,
   dateKey,
-  createdAt: Date.now()
+  updatedAt: now.toISOString()
 };
 
-const query = AUTH_TOKEN ? `?auth=${encodeURIComponent(AUTH_TOKEN)}` : "";
-const url = `${DB_URL}/articles/${dayKey}.json${query}`;
+const targetUrl = AUTH_TOKEN
+  ? `${DB_URL}/articles/${dateKey}.json?auth=${encodeURIComponent(AUTH_TOKEN)}`
+  : `${DB_URL}/articles/${dateKey}.json`;
 
-const res = await fetch(url, {
+const res = await fetch(targetUrl, {
   method: "PUT",
   headers: { "Content-Type": "application/json" },
-  body: JSON.stringify(payload)
+  body: JSON.stringify(article)
 });
 
 if (!res.ok) {
   const errText = await res.text();
-  console.error("Firebase write failed:", res.status, errText);
+  console.error(`Firebase write failed (${res.status}): ${errText}`);
   process.exit(1);
 }
 
-console.log(`Published article for ${dayKey}: ${chosen.title}`);
+console.log(`Published article for ${dateKey}: ${article.title}`);
